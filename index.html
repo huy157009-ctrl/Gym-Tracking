@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sổ tập gym</title>
+<meta name="claude:search" content="Sổ tập gym trên điện thoại theo lịch Anterior và Posterior. Ghi mức tạ và số rep từng set theo ngày tập, xem lại số của buổi trước. Gym workout log, progress tracker.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#17202a;--mute:#5c6b7a;--line:#cbd3dc;--acc:#1b56c4;--on:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141a21;--card:#1e2731;--ink:#eaf0f6;--mute:#9aabbc;--line:#354250;--acc:#7aa9ff;--on:#0d1520;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#141a21;--card:#1e2731;--ink:#eaf0f6;--mute:#9aabbc;--line:#354250;--acc:#7aa9ff;--on:#0d1520;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:16px}
+h1{font:700 34px 'Barlow Condensed',Barlow,sans-serif;margin:0 0 12px}
+h2{font-size:17px;margin:0 0 6px}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--card);min-height:44px;padding:6px 10px}
+.row{display:flex;gap:8px;margin-bottom:10px}.row>*{flex:1;min-width:0}
+[aria-pressed=true]{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
+section{background:var(--card);border-radius:12px;padding:12px;margin-bottom:10px}
+.set{display:grid;grid-template-columns:44px 1fr 1fr;gap:8px;align-items:center;margin-top:6px}
+.set input{width:100%;background:var(--bg);text-align:center}
+.last,#st{color:var(--mute);font-size:14px}
+</style></head><body><main>
+<h1>Sổ tập gym</h1>
+<div class="row" id="tabs"></div>
+<div class="row"><select id="day" aria-label="Ngày tập"></select><input id="date" type="date" aria-label="Ngày tháng"><button id="add">Thêm ngày</button></div>
+<div id="list"></div>
+<p id="st" role="status">Đang tải dữ liệu…</p>
+</main>
+<script>
+const P={A:['Anterior',[['Smith Machine Incline Bench Press',2],['Pec Deck',2],['Machine Shoulder Press',1],['Cable Lateral Raise',2],['Leg Extension',2],['JM Press',2],['Single-arm Cable Pushdown',2],['Standing Calf Raise',2],['Cable Crunch',2]]],
+P:['Posterior',[['Lat Pulldown',2],['Kelso Shrug',2],['Single-arm Cable Row',2],['Rear Delt Cable Fly',2],['Seated Leg Curl',2],['Preacher Curl',2],['Reverse Curl',2],['Abduction Machine',1],['Hamstring',2]]]};
+const $=id=>document.getElementById(id),KEY='gym-log';
+let data={},split='A',day=1,col=null,timers={},chain=Promise.resolve();
+try{data=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const count=()=>Math.max(1,...Object.keys(data).filter(k=>k[0]===split).map(k=>+k.slice(2)));
+function el(t,p,props){const e=Object.assign(document.createElement(t),props);p.append(e);return e}
+function save(){
+  const id=split+'-'+day;
+  try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}
+  if(!col)return;
+  clearTimeout(timers[id]);
+  timers[id]=setTimeout(()=>{chain=chain.then(()=>col.doc(id).set(data[id])).then(()=>$('st').textContent='Đã lưu.',()=>$('st').textContent='Chưa lưu được lên tài khoản. Kiểm tra mạng rồi nhập lại.')},600);
+}
+const session=()=>data[split+'-'+day]||(data[split+'-'+day]={date:'',v:{}});
+function render(){
+  $('tabs').textContent='';
+  for(const k in P){const b=el('button',$('tabs'),{textContent:P[k][0],onclick(){split=k;day=count();render()}});b.setAttribute('aria-pressed',k===split)}
+  $('day').textContent='';
+  for(let i=1;i<=count();i++)el('option',$('day'),{value:i,textContent:'Ngày '+i});
+  $('day').value=day;
+  const cur=data[split+'-'+day]||{v:{}},prev=data[split+'-'+(day-1)];
+  $('date').value=cur.date||'';
+  $('list').textContent='';
+  P[split][1].forEach(([name,n],x)=>{
+    const s=el('section',$('list'),{});el('h2',s,{textContent:name});
+    for(let i=0;i<n;i++){
+      const key=x+'-'+i,row=el('div',s,{className:'set'});el('span',row,{textContent:'Set '+(i+1)});
+      ['kg','rep'].forEach((u,j)=>{
+        const inp=el('input',row,{inputMode:j?'numeric':'decimal',placeholder:u,value:(cur.v[key]||[])[j]||''});
+        inp.setAttribute('aria-label',name+', set '+(i+1)+', '+u);
+        inp.oninput=()=>{const c=session();(c.v[key]||(c.v[key]=['','']))[j]=inp.value;save()};
+      });
+      const l=prev&&prev.v[key];
+      if(l&&(l[0]||l[1]))el('div',s,{className:'last',textContent:'Buổi trước: '+(l[0]||'–')+' kg × '+(l[1]||'–')+' rep'});
+    }
+  });
+}
+$('day').onchange=e=>{day=+e.target.value;render()};
+$('date').onchange=e=>{session().date=e.target.value;save()};
+$('add').onclick=()=>{day=count()+1;session();save();render()};
+(async()=>{
+  const lock=v=>document.querySelectorAll('main button,main input,main select').forEach(e=>e.disabled=v);
+  day=count();render();lock(true);
+  let msg='Dữ liệu chỉ lưu trên máy này.';
+  try{
+    const c=window.claude,db=c&&await c.use('db'),user=c&&await c.use('user');
+    if(db&&user){
+      const ref=db.collection('data/users/'+await user.id());
+      const snap=await ref.get();
+      snap.docs.forEach(d=>{if(/^[AP]-\d+$/.test(d.id))data[d.id]=JSON.parse(JSON.stringify(d.data()))});
+      col=ref;msg='Dữ liệu được lưu theo tài khoản của bạn.';
+    }
+  }catch(e){msg='Không tải được dữ liệu đã lưu. Tải lại trang; hiện chỉ lưu trên máy này.'}
+  day=count();render();lock(false);$('st').textContent=msg;
+})();
+</script></body></html>
